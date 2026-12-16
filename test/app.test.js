@@ -10,6 +10,6 @@ describe('API', () => {
 
   test('GET /api/hello renvoie un message', async () => {
     const res = await request(app).get('/api/hello');
-    expect(res.body.message).toMatch(/Hello/);
+    expect(res.body.message).toMatch(/Bonjour/);
   });
 });
