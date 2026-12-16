@@ -30,27 +30,31 @@ pipeline {
       }
     }
 
-    stage('Install & Lint') {
+    stage('Install') {
       agent { docker { image 'node:22-alpine'; reuseNode true } }   // conteneur éphémère, même workspace
       environment { npm_config_cache = "${WORKSPACE}/npm-cache" }
-      steps {
-        sh 'npm ci'
-        sh 'npm run lint'
-      }
+      steps { sh 'npm ci' }
     }
 
-    stage('Tests') {
-      agent { docker { image 'node:22-alpine'; reuseNode true } }
-      environment {
-        npm_config_cache     = "${WORKSPACE}/npm-cache"
-        JEST_JUNIT_OUTPUT_DIR = 'reports'
-        JEST_JUNIT_OUTPUT_NAME = 'junit.xml'
-      }
-      steps {
-        sh 'npx jest --ci --coverage --reporters=default --reporters=jest-junit'
-      }
-      post {
-        always { junit allowEmptyResults: false, testResults: 'reports/*.xml' }   // publié même en cas d'échec
+    // Bonus : lint et tests en parallèle (deux conteneurs node:22-alpine éphémères)
+    stage('Lint & Tests') {
+      environment { npm_config_cache = "${WORKSPACE}/npm-cache" }
+      parallel {
+        stage('Lint') {
+          agent { docker { image 'node:22-alpine'; reuseNode true } }
+          steps { sh 'npm run lint' }
+        }
+        stage('Tests') {
+          agent { docker { image 'node:22-alpine'; reuseNode true } }
+          environment {
+            JEST_JUNIT_OUTPUT_DIR  = 'reports'
+            JEST_JUNIT_OUTPUT_NAME = 'junit.xml'
+          }
+          steps { sh 'npx jest --ci --coverage --reporters=default --reporters=jest-junit' }
+          post {
+            always { junit allowEmptyResults: false, testResults: 'reports/*.xml' }   // publié même en cas d'échec
+          }
+        }
       }
     }
 
